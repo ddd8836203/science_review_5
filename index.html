@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>五上自然特訓｜神秘的天空・燃燒和生鏽・4D解析・名校期末真題</title>
+  <meta name="description" content="國小五年級上學期自然科學＆社會領域（108課綱康軒版）特訓系統：涵蓋神秘的天空、燃燒和生鏽、史前與原住民族、大航海時代、25校期末真題、4D視覺化詳解、雙模式重點語音與 A4 考卷列印。">
+  <meta name="theme-color" content="#059669">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="五上自然社會">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23059669'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-weight='bold' fill='white'>五</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=20261125_2">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script defer src="data/sci_u34_reviews_and_bank.js?v=20261125_2"></script>
+  <script defer src="data/sci_exam_mid2.js?v=20261125_2"></script>
+  <script defer src="data/soc_u34_reviews_and_bank.js?v=20261125_2"></script>
+  <script defer src="data/soc_exam_mid2.js?v=20261125_2"></script>
+  <script defer src="data/review_audio_manifest.js?v=20261125_2"></script>
+  <script defer src="review_tts.js?v=20261125_2"></script>
+  <script defer src="app.js?v=20261125_2"></script>
+</head>
+<body data-subject="science">
+  <div class="bg-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <button class="brand" id="nav-home" type="button" aria-label="回首頁">
+        <span class="brand-mark" id="brand-mark">自</span>
+        <span class="brand-text">
+          <h1 id="brand-title">五上自然特訓</h1>
+          <small id="brand-subtitle">康軒五上期末 × 名校真題</small>
+        </span>
+      </button>
+      <div class="subject-switcher" role="tablist" aria-label="切換科目">
+        <button type="button" class="subject-tab active" id="tab-subj-science" data-switch-subject="science">
+          <span>🌿 自然科</span>
+        </button>
+        <button type="button" class="subject-tab" id="tab-subj-social" data-switch-subject="social">
+          <span>🏛️ 社會科</span>
+        </button>
+      </div>
+    </div>
+    <nav class="nav" aria-label="主選單">
+      <div class="user-dropdown-wrap">
+        <button class="nav-btn user-switch-btn" id="nav-user" type="button" aria-haspopup="true" aria-expanded="false" title="切換學員 / 帳號管理">
+          <span id="nav-user-icon">🦁</span>
+          <span id="nav-user-name">HUGO</span>
+          <span class="user-caret">▾</span>
+        </button>
+        <div class="user-dropdown-menu" id="user-dropdown-menu" style="display:none;" role="menu"></div>
+      </div>
+      <button class="nav-btn" id="nav-review" type="button">📖 <span class="nav-label">重點複習</span></button>
+      <button class="nav-btn" id="nav-errors" type="button">🔥 <span class="nav-label">錯題本</span> <b class="pill zero" id="nav-error-count">0</b></button>
+      <button class="nav-btn" id="nav-print" type="button">🖨️ <span class="nav-label">A4 出卷</span></button>
+      <button class="nav-btn primary" id="nav-export" type="button">📤 <span class="nav-label">匯出給 AI</span></button>
+    </nav>
+  </header>
+
+  <main id="app" class="app">
+    <p class="loading">五上自然社會特訓系統載入中…</p>
+  </main>
+
+  <!-- 實驗圖表點擊放大燈箱 -->
+  <div id="lightbox" class="lightbox-modal" role="dialog" aria-hidden="true">
+    <div class="lightbox-overlay" id="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close" id="lightbox-close" type="button" aria-label="關閉放大圖">✕</button>
+      <img id="lightbox-img" src="" alt="放大圖表">
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="loading">此網站需要開啟 JavaScript 以進行互動測驗。</p></noscript>
+</body>
+</html>
