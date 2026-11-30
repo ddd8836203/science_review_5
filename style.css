@@ -33,6 +33,7 @@
 }
 
 * { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; overflow-x: clip; }
 html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--font);
@@ -2123,6 +2124,9 @@ body[data-subject="social"] .brand-mark {
   padding: 20px;
   position: sticky;
   top: 86px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .setup-panel h3 {
   font-size: 18px;
@@ -2322,8 +2326,32 @@ body[data-subject="social"] .brand-mark {
 }
 @media (max-width: 960px) {
   .print-setup { grid-template-columns: 1fr; }
-  .setup-panel { position: static; }
+  .setup-panel { position: static; max-height: none; overflow-y: visible; }
   .paper { width: 100%; min-height: auto; padding: 16px; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
+  .topbar-left { flex: 1 1 100%; justify-content: space-between; gap: 8px; min-width: 0; }
+  .brand-text small { display: none; }
+  .brand-text h1 { font-size: 16px; }
+  .subject-tab { padding: 5px 10px; font-size: 12.5px; }
+  .nav { width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; gap: 6px; min-width: 0; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-btn { flex-shrink: 0; padding: 6px 10px; font-size: 13px; }
+  .nav-label { display: none; }
+  .quiz-bottom-nav { justify-content: center; gap: 8px; }
+  .quiz-bottom-nav .btn { padding: 8px 12px; font-size: 13.5px; }
+  .quiz-head { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .quiz-nav-left { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+  .quiz-head .crumb { white-space: normal; font-size: 13.5px; }
+  .quiz-head .progress { flex: 1 1 100%; margin: 0; order: 3; }
+  .quiz-head > div:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .quiz-head .btn, .q-top-action-bar .btn { white-space: nowrap; flex-shrink: 0; }
+  .q-top-action-bar { flex-wrap: wrap; gap: 8px; }
+  .q-top-action-bar > div:last-child { flex-wrap: wrap; }
+  .group-subq-card { padding: 12px; }
+  .print-opt-grid { grid-template-columns: 1fr; }
+  .print-header-grid { grid-template-columns: 1fr; }
 }
 
 .print-ans-toggle {
