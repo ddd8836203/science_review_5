@@ -2383,7 +2383,7 @@ function renderErrorBookView() {
         ` : ''}
 
         ${q.passage ? `<div class="reading-passage" style="margin-bottom:8px;"><div class="passage-content">${escapeHtml(q.passage)}</div></div>` : ''}
-                <div class="q-text" style="font-size: 16px; margin-bottom: 12px;">${idx + 1}. ${escapeHtml(stripQuestionNumber(q.question))}</div>
+                <div class="q-text err-q-text">${idx + 1}. ${escapeHtml(stripQuestionNumber(q.question))}</div>
                 ${ebImg ? `<div class="diagram-box" style="margin: 8px 0;"><img src="${ebImg}" class="diagram-img" style="max-height: 180px;"></div>` : ''}
                 <div class="dual-explanation" style="margin-top: 10px; padding: 10px;">
                   <div class="exp-core"><p><b>正解：</b>${escapeHtml(ebAns)}${ebCore ? ' — ' + escapeHtml(ebCore) : ''}</p></div>
@@ -3664,6 +3664,17 @@ document.addEventListener('DOMContentLoaded', () => {
   updateSubjectThemeUI();
   updateNavUserUI();
   updateNavBadge();
+  if (window.FontScaleCore && typeof window.FontScaleCore.init === 'function') {
+    window.FontScaleCore.init({
+      triggerId: 'nav-font',
+      labelId: 'nav-font-label',
+      storageKey: 'g5_scisoc_font_scale',
+      warmKey: 'g5_scisoc_warm_paper',
+      tabletDefault: 1.15,
+      desktopDefault: 1,
+      showToast,
+    });
+  }
   if (!checkDeepLinkOnLoad()) {
     render();
   }
