@@ -2539,6 +2539,50 @@ function getPrintBasePool() {
   return bank.filter(q => allowedIds.has(q.id));
 }
 
+function normalizePrintMultiSelection(raw, defs, counts) {
+  if (typeof window !== 'undefined' && window.PrintQRCore && typeof window.PrintQRCore.normalizeMultiSelection === 'function') {
+    return window.PrintQRCore.normalizeMultiSelection(raw, defs, counts);
+  }
+  const validNonAll = (Array.isArray(defs) ? defs : [])
+    .map(d => (typeof d === 'string' ? d : d && d.id))
+    .filter(id => id && id !== 'ALL');
+  const nonZeroIds = counts ? validNonAll.filter(id => (counts[id] || 0) > 0) : validNonAll;
+  if (raw == null || raw === '' || raw === 'ALL') return ['ALL'];
+  const rawArr = Array.isArray(raw) ? raw : [raw];
+  if (rawArr.length === 0 || rawArr.includes('ALL')) return ['ALL'];
+  const rawSet = new Set(rawArr.map(v => String(v)));
+  const filtered = nonZeroIds.filter(id => rawSet.has(id));
+  if (filtered.length === 0 || (nonZeroIds.length > 0 && filtered.length >= nonZeroIds.length)) {
+    return ['ALL'];
+  }
+  return filtered;
+}
+
+function togglePrintMultiSelection(current, clickedId, defs, counts) {
+  if (typeof window !== 'undefined' && window.PrintQRCore && typeof window.PrintQRCore.toggleMultiSelection === 'function') {
+    return window.PrintQRCore.toggleMultiSelection(current, clickedId, defs, counts);
+  }
+  if (!clickedId || clickedId === 'ALL') return ['ALL'];
+  const cur = normalizePrintMultiSelection(current, defs, counts);
+  if (cur.includes('ALL')) {
+    return normalizePrintMultiSelection([clickedId], defs, counts);
+  }
+  const next = cur.includes(clickedId) ? cur.filter(id => id !== clickedId) : [...cur, clickedId];
+  return normalizePrintMultiSelection(next, defs, counts);
+}
+
+function isPrintSelectionActive(activeVal, id) {
+  if (typeof window !== 'undefined' && window.PrintQRCore && typeof window.PrintQRCore.isSelectionActive === 'function') {
+    return window.PrintQRCore.isSelectionActive(activeVal, id);
+  }
+  if (Array.isArray(activeVal)) {
+    if (activeVal.length === 0 || activeVal.includes('ALL')) return id === 'ALL';
+    return id !== 'ALL' && activeVal.includes(id);
+  }
+  if (!activeVal || activeVal === 'ALL') return id === 'ALL';
+  return activeVal === id;
+}
+
 function getPrintCascadeData() {
   const basePool = getPrintBasePool();
   const reqBatch = state.printConfig.batch || 'ALL';
@@ -2558,24 +2602,25 @@ function getPrintCascadeData() {
     PRINT_BATCH_DEFS.forEach(def => {
       if (def.id !== 'ALL') batchCounts[def.id] = basePool.filter(q => def.match(q)).length;
     });
-    let activeBatch = reqBatch;
-    if (!PRINT_BATCH_DEFS.some(d => d.id === activeBatch) || (activeBatch !== 'ALL' && (batchCounts[activeBatch] || 0) === 0)) {
-      activeBatch = 'ALL';
-    }
-    const activeBatchDef = PRINT_BATCH_DEFS.find(d => d.id === activeBatch);
-    const batchPool = activeBatch === 'ALL' ? basePool : basePool.filter(q => activeBatchDef.match(q));
+    const activeBatches = normalizePrintMultiSelection(reqBatch, PRINT_BATCH_DEFS, batchCounts);
+    const activeBatchDefs = PRINT_BATCH_DEFS.filter(d => activeBatches.includes(d.id));
+    const batchPool = activeBatches.includes('ALL')
+      ? basePool
+      : basePool.filter(q => activeBatchDefs.some(def => def.match(q)));
 
     const bandCounts = { ALL: batchPool.length };
     PRINT_BAND_DEFS.forEach(def => {
       if (def.id !== 'ALL') bandCounts[def.id] = batchPool.filter(q => def.match(q)).length;
     });
-    let activeBand = reqBand;
-    if (!PRINT_BAND_DEFS.some(d => d.id === activeBand) || (activeBand !== 'ALL' && (bandCounts[activeBand] || 0) === 0)) {
-      activeBand = 'ALL';
-    }
-    const activeBandDef = PRINT_BAND_DEFS.find(d => d.id === activeBand);
-    const pool = activeBand === 'ALL' ? batchPool : batchPool.filter(q => activeBandDef.match(q));
-    cascadeRes = { basePool, batchPool, pool, batchCounts, bandCounts, activeBatch, activeBand };
+    const activeBands = normalizePrintMultiSelection(reqBand, PRINT_BAND_DEFS, bandCounts);
+    const activeBandDefs = PRINT_BAND_DEFS.filter(d => activeBands.includes(d.id));
+    const pool = activeBands.includes('ALL')
+      ? batchPool
+      : batchPool.filter(q => activeBandDefs.some(def => def.match(q)));
+
+    const activeBatch = activeBatches.length === 1 ? activeBatches[0] : activeBatches;
+    const activeBand = activeBands.length === 1 ? activeBands[0] : activeBands;
+    cascadeRes = { basePool, batchPool, pool, batchCounts, bandCounts, activeBatch, activeBand, activeBatches, activeBands };
   }
 
   state.printConfig.batch = cascadeRes.activeBatch;
@@ -2647,10 +2692,18 @@ function renderPrintPaperHtml(cascade) {
     return uObj?.title || uId;
   });
   const sourceLabel = scopeParts.join('、') + (hasErrorBook && !hasExam && sObj ? `（${sObj.shortName}）` : '');
-  const activeBatchDef = PRINT_BATCH_DEFS.find(b => b.id === cascade.activeBatch);
-  const activeBandDef = PRINT_BAND_DEFS.find(b => b.id === cascade.activeBand);
-  const batchLabel = (activeBatchDef && activeBatchDef.id !== 'ALL') ? activeBatchDef.label : '';
-  const bandLabel = (activeBandDef && activeBandDef.id !== 'ALL') ? activeBandDef.short : '';
+  const activeBatches = Array.isArray(cascade.activeBatches)
+    ? cascade.activeBatches
+    : (Array.isArray(cascade.activeBatch) ? cascade.activeBatch : [cascade.activeBatch || 'ALL']);
+  const activeBands = Array.isArray(cascade.activeBands)
+    ? cascade.activeBands
+    : (Array.isArray(cascade.activeBand) ? cascade.activeBand : [cascade.activeBand || 'ALL']);
+  const batchLabel = activeBatches.includes('ALL')
+    ? ''
+    : PRINT_BATCH_DEFS.filter(b => b.id !== 'ALL' && activeBatches.includes(b.id)).map(b => b.label).join('＋');
+  const bandLabel = activeBands.includes('ALL')
+    ? ''
+    : PRINT_BAND_DEFS.filter(bd => bd.id !== 'ALL' && activeBands.includes(bd.id)).map(bd => bd.short).join('＋');
   const subjHeading = isSocial() ? '國小五年級上學期 社會科評量試卷' : '國小五年級上學期 自然科學評量試卷';
 
   return `
@@ -2738,17 +2791,17 @@ function renderPrintView() {
 
   const batchChipsHtml = PRINT_BATCH_DEFS.map(b => {
     const cnt = cascade.batchCounts[b.id] || 0;
-    const isOn = cascade.activeBatch === b.id;
+    const isOn = isPrintSelectionActive(cascade.activeBatches, b.id);
     const disabled = b.id !== 'ALL' && cnt === 0 ? 'disabled' : '';
-    return `<button type="button" class="chip ${isOn ? 'on' : ''}" data-print-batch="${b.id}" ${disabled}>${b.label} <small>(${cnt})</small></button>`;
+    return `<button type="button" class="chip ${isOn ? 'on' : ''}" data-print-batch="${b.id}" aria-pressed="${isOn ? 'true' : 'false'}" ${disabled}>${b.label} <small>(${cnt})</small></button>`;
   }).join('');
 
   const bandChipsHtml = PRINT_BAND_DEFS.map(bd => {
     const cnt = cascade.bandCounts[bd.id] || 0;
-    const isOn = cascade.activeBand === bd.id;
+    const isOn = isPrintSelectionActive(cascade.activeBands, bd.id);
     const disabled = bd.id !== 'ALL' && cnt === 0 ? 'disabled' : '';
     const cls = bd.id !== 'ALL' ? `diff-${bd.id}` : '';
-    return `<button type="button" class="chip ${cls} ${isOn ? 'on' : ''}" data-print-band="${bd.id}" ${disabled}>${bd.label} <small>(${cnt})</small></button>`;
+    return `<button type="button" class="chip ${cls} ${isOn ? 'on' : ''}" data-print-band="${bd.id}" aria-pressed="${isOn ? 'true' : 'false'}" ${disabled}>${bd.label} <small>(${cnt})</small></button>`;
   }).join('');
 
   return `
@@ -2833,7 +2886,9 @@ function bindPrintEvents() {
       batchSeg.querySelectorAll('[data-print-batch]').forEach(btn => {
         const bid = btn.getAttribute('data-print-batch');
         const cnt = nextCascade.batchCounts[bid] || 0;
-        btn.classList.toggle('on', nextCascade.activeBatch === bid);
+        const isOn = isPrintSelectionActive(nextCascade.activeBatches, bid);
+        btn.classList.toggle('on', isOn);
+        btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
         btn.disabled = bid !== 'ALL' && cnt === 0;
         const sm = btn.querySelector('small');
         if (sm) sm.textContent = `(${cnt})`;
@@ -2845,7 +2900,9 @@ function bindPrintEvents() {
       bandSeg.querySelectorAll('[data-print-band]').forEach(btn => {
         const bdid = btn.getAttribute('data-print-band');
         const cnt = nextCascade.bandCounts[bdid] || 0;
-        btn.classList.toggle('on', nextCascade.activeBand === bdid);
+        const isOn = isPrintSelectionActive(nextCascade.activeBands, bdid);
+        btn.classList.toggle('on', isOn);
+        btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
         btn.disabled = bdid !== 'ALL' && cnt === 0;
         const sm = btn.querySelector('small');
         if (sm) sm.textContent = `(${cnt})`;
@@ -2914,7 +2971,10 @@ function bindPrintEvents() {
   document.querySelectorAll('[data-print-batch]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
-      state.printConfig.batch = btn.getAttribute('data-print-batch') || 'ALL';
+      const clickedId = btn.getAttribute('data-print-batch') || 'ALL';
+      const curCascade = getPrintCascadeData();
+      const nextArr = togglePrintMultiSelection(state.printConfig.batch, clickedId, PRINT_BATCH_DEFS, curCascade.batchCounts);
+      state.printConfig.batch = nextArr.length === 1 ? nextArr[0] : nextArr;
       state.printSelectionIds = null;
       syncPrintCascadeUI();
     });
@@ -2923,7 +2983,10 @@ function bindPrintEvents() {
   document.querySelectorAll('[data-print-band]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
-      state.printConfig.band = btn.getAttribute('data-print-band') || 'ALL';
+      const clickedId = btn.getAttribute('data-print-band') || 'ALL';
+      const curCascade = getPrintCascadeData();
+      const nextArr = togglePrintMultiSelection(state.printConfig.band, clickedId, PRINT_BAND_DEFS, curCascade.bandCounts);
+      state.printConfig.band = nextArr.length === 1 ? nextArr[0] : nextArr;
       state.printSelectionIds = null;
       syncPrintCascadeUI();
     });

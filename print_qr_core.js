@@ -1,6 +1,6 @@
 /**
- * PrintQRCore v1.0.0
- * 共用 A4 列印 3 層級聯計算、題幹重複題號清理、QR URL 壓縮組裝與保序解析核心
+ * PrintQRCore v1.1.0
+ * 共用 A4 列印 3 層級聯計算（支援題型與難度複選）、題幹重複題號清理、QR URL 壓縮組裝與保序解析核心
  * Zero-Build Vanilla JS UMD/IIFE (支援瀏覽器 window.PrintQRCore 與 Node.js module.exports)
  */
 (function (root, factory) {
@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 
   function resolvePublicBaseUrl(defaultPublicUrl, loc) {
     const targetLoc = loc || (typeof window !== 'undefined' && window.location ? window.location : null);
@@ -238,6 +238,56 @@
     return String(text == null ? '' : text).replace(/^\s*\d+[.．]\s+/, '');
   }
 
+  function normalizeMultiSelection(raw, defs, counts) {
+    const validNonAll = (Array.isArray(defs) ? defs : [])
+      .map(d => (typeof d === 'string' ? d : d && d.id))
+      .filter(id => id && id !== 'ALL');
+    const nonZeroIds = counts
+      ? validNonAll.filter(id => (counts[id] || 0) > 0)
+      : validNonAll;
+
+    if (raw == null || raw === '' || raw === 'ALL') {
+      return ['ALL'];
+    }
+    const rawArr = Array.isArray(raw) ? raw : [raw];
+    if (rawArr.length === 0 || rawArr.includes('ALL')) {
+      return ['ALL'];
+    }
+    const rawSet = new Set(rawArr.map(v => String(v)));
+    const filtered = nonZeroIds.filter(id => rawSet.has(id));
+    if (filtered.length === 0 || (nonZeroIds.length > 0 && filtered.length >= nonZeroIds.length)) {
+      return ['ALL'];
+    }
+    return filtered;
+  }
+
+  function toggleMultiSelection(current, clickedId, defs, counts) {
+    if (!clickedId || clickedId === 'ALL') {
+      return ['ALL'];
+    }
+    const cur = normalizeMultiSelection(current, defs, counts);
+    if (cur.includes('ALL')) {
+      return normalizeMultiSelection([clickedId], defs, counts);
+    }
+    const next = cur.includes(clickedId)
+      ? cur.filter(id => id !== clickedId)
+      : [...cur, clickedId];
+    return normalizeMultiSelection(next, defs, counts);
+  }
+
+  function isSelectionActive(activeVal, id) {
+    if (Array.isArray(activeVal)) {
+      if (activeVal.length === 0 || activeVal.includes('ALL')) {
+        return id === 'ALL';
+      }
+      return id !== 'ALL' && activeVal.includes(id);
+    }
+    if (!activeVal || activeVal === 'ALL') {
+      return id === 'ALL';
+    }
+    return activeVal === id;
+  }
+
   function computeCascadeCounts(opts) {
     const o = opts || {};
     const basePool = Array.isArray(o.basePool) ? o.basePool : [];
@@ -255,15 +305,15 @@
       }).length;
     }
 
-    let activeBatch = o.activeBatch || 'ALL';
-    if (!batchDefs.some(d => d.id === activeBatch) || (activeBatch !== 'ALL' && (batchCounts[activeBatch] || 0) === 0)) {
-      activeBatch = 'ALL';
-    }
-
-    const batchDef = batchDefs.find(d => d.id === activeBatch);
-    const batchPool = activeBatch === 'ALL'
+    const rawBatch = o.activeBatches !== undefined
+      ? o.activeBatches
+      : (o.activeBatch !== undefined ? o.activeBatch : 'ALL');
+    const activeBatches = normalizeMultiSelection(rawBatch, batchDefs, batchCounts);
+    const isAllBatch = activeBatches.includes('ALL');
+    const activeBatchDefs = batchDefs.filter(d => activeBatches.includes(d.id));
+    const batchPool = isAllBatch
       ? basePool
-      : basePool.filter(q => (batchDef && typeof batchDef.match === 'function') ? !!batchDef.match(q) : getBatch(q) === activeBatch);
+      : basePool.filter(q => activeBatchDefs.some(def => (typeof def.match === 'function') ? !!def.match(q) : getBatch(q) === def.id));
 
     const bandCounts = { ALL: batchPool.length };
     for (const def of bandDefs) {
@@ -274,15 +324,18 @@
       }).length;
     }
 
-    let activeBand = o.activeBand || 'ALL';
-    if (!bandDefs.some(d => d.id === activeBand) || (activeBand !== 'ALL' && (bandCounts[activeBand] || 0) === 0)) {
-      activeBand = 'ALL';
-    }
-
-    const bandDef = bandDefs.find(d => d.id === activeBand);
-    const pool = activeBand === 'ALL'
+    const rawBand = o.activeBands !== undefined
+      ? o.activeBands
+      : (o.activeBand !== undefined ? o.activeBand : 'ALL');
+    const activeBands = normalizeMultiSelection(rawBand, bandDefs, bandCounts);
+    const isAllBand = activeBands.includes('ALL');
+    const activeBandDefs = bandDefs.filter(d => activeBands.includes(d.id));
+    const pool = isAllBand
       ? batchPool
-      : batchPool.filter(q => (bandDef && typeof bandDef.match === 'function') ? !!bandDef.match(q) : getBand(q) === activeBand);
+      : batchPool.filter(q => activeBandDefs.some(def => (typeof def.match === 'function') ? !!def.match(q) : getBand(q) === def.id));
+
+    const activeBatch = activeBatches.length === 1 ? activeBatches[0] : activeBatches;
+    const activeBand = activeBands.length === 1 ? activeBands[0] : activeBands;
 
     return {
       basePool,
@@ -292,6 +345,8 @@
       bandCounts,
       activeBatch,
       activeBand,
+      activeBatches,
+      activeBands,
     };
   }
 
@@ -301,6 +356,9 @@
     buildPrintQrUrl,
     resolveOrderedItemsFromParams,
     stripLeadingQuestionNumber,
+    normalizeMultiSelection,
+    toggleMultiSelection,
+    isSelectionActive,
     computeCascadeCounts,
   };
 });
