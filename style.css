@@ -2775,6 +2775,22 @@ tr.tts-active-block td:first-child {
   line-height: 1.3;
 }
 
+/* 時事／法規更新徽章（原卷保真雙軌提示） */
+.fact-update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1.5px solid #3b82f6;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
 @media print {
   .legacy-unit-badge {
     background: #fffbeb !important;
@@ -2782,6 +2798,14 @@ tr.tts-active-block td:first-child {
     border: 1px solid #b45309 !important;
     padding: 2px 8px;
     font-size: 9pt;
+    margin-bottom: 4px;
+  }
+  .fact-update-badge {
+    background: #ffffff !important;
+    color: #1e40af !important;
+    border: 1px solid #3b82f6 !important;
+    padding: 2px 6px;
+    font-size: 8.5pt;
     margin-bottom: 4px;
   }
 }

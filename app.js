@@ -1810,6 +1810,9 @@ function renderQuizView() {
         ${isSocial() && q.unitId === 'EXAM_MID2' && (q.targetUnitId === 'U2' || q.targetUnitId === 'U1') ? `
           <div class="legacy-unit-badge">📌 舊制跨單元題（114 版已調整至期中 ${escapeHtml(q.targetUnitId)} 地形與氣候）</div>
         ` : ''}
+        ${q.factUpdateNote ? `
+          <div class="fact-update-badge">${escapeHtml(q.factUpdateNote)}</div>
+        ` : ''}
 
         ${q.passage ? `
           <div class="reading-passage">
@@ -2381,6 +2384,9 @@ function renderErrorBookView() {
                 ${isSocial() && q.unitId === 'EXAM_MID2' && (q.targetUnitId === 'U2' || q.targetUnitId === 'U1') ? `
           <div class="legacy-unit-badge">📌 舊制跨單元題（114 版已調整至期中 ${escapeHtml(q.targetUnitId)} 地形與氣候）</div>
         ` : ''}
+        ${q.factUpdateNote ? `
+          <div class="fact-update-badge">${escapeHtml(q.factUpdateNote)}</div>
+        ` : ''}
 
         ${q.passage ? `<div class="reading-passage" style="margin-bottom:8px;"><div class="passage-content">${escapeHtml(q.passage)}</div></div>` : ''}
                 <div class="q-text err-q-text">${idx + 1}. ${escapeHtml(stripQuestionNumber(q.question))}</div>
@@ -2482,6 +2488,7 @@ function renderPrintItemHtml(item, labelPrefix, includeAnswers) {
   return `
     <div class="print-q-item">
       <div class="print-q-stem"><b>${escapeHtml(labelPrefix)} [${tTag}]</b> ${escapeHtml(cleanStem)} ${item.type === 'binary' ? bodyHtml : ''}</div>
+      ${item.factUpdateNote ? `<div class="fact-update-badge">${escapeHtml(item.factUpdateNote)}</div>` : ''}
       ${inlineImg ? `<div class="print-q-img"><img src="${inlineImg}" alt="試題附圖"></div>` : ''}
       ${item.type !== 'binary' ? bodyHtml : ''}
       ${ansHtml}
@@ -2735,6 +2742,9 @@ function renderPrintPaperHtml(cascade) {
                 <div class="print-q-stem"><b>(${idx + 1}) [題組]</b> ${escapeHtml(cleanGroupStem)}</div>
                 ${isSocial() && q.unitId === 'EXAM_MID2' && (q.targetUnitId === 'U2' || q.targetUnitId === 'U1') ? `
                   <div class="legacy-unit-badge">📌 舊制跨單元題（114 版已調整至期中 ${escapeHtml(q.targetUnitId)} 地形與氣候）</div>
+                ` : ''}
+                ${q.factUpdateNote ? `
+                  <div class="fact-update-badge">${escapeHtml(q.factUpdateNote)}</div>
                 ` : ''}
                 ${q.passage ? `<div class="print-passage">${escapeHtml(q.passage)}</div>` : ''}
                 ${gImg ? `<div class="print-q-img"><img src="${gImg}" alt="題組附圖"></div>` : ''}
