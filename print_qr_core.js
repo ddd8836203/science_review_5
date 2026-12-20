@@ -1,6 +1,6 @@
 /**
- * PrintQRCore v1.1.0
- * 共用 A4 列印 3 層級聯計算（支援題型與難度複選）、題幹重複題號清理、QR URL 壓縮組裝與保序解析核心
+ * PrintQRCore v1.2.0
+ * 共用 A4 列印 3 層級聯計算（支援題型與難度複選）、題幹重複題號清理、大題分群連續編號、選項自適應欄數、QR URL 壓縮組裝與保序解析核心
  * Zero-Build Vanilla JS UMD/IIFE (支援瀏覽器 window.PrintQRCore 與 Node.js module.exports)
  */
 (function (root, factory) {
@@ -12,7 +12,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
+  const CHINESE_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
   function resolvePublicBaseUrl(defaultPublicUrl, loc) {
     const targetLoc = loc || (typeof window !== 'undefined' && window.location ? window.location : null);
@@ -350,6 +351,88 @@
     };
   }
 
+  function formatChineseSectionNo(idx) {
+    if (idx >= 0 && idx < CHINESE_NUMS.length) return CHINESE_NUMS[idx];
+    return String(idx + 1);
+  }
+
+  function groupAndOrderForPrint(items, sectionDefs, opts) {
+    const o = opts || {};
+    const list = Array.isArray(items) ? items : [];
+    const defs = Array.isArray(sectionDefs) ? sectionDefs : [];
+    const fallbackDef = o.fallbackSection || { id: 'other', title: '其他題目' };
+    const startNoBase = Number.isInteger(o.startNo) ? o.startNo : 1;
+
+    const buckets = defs.map(def => ({ def, items: [] }));
+    const fallbackBucket = { def: fallbackDef, items: [] };
+
+    for (const item of list) {
+      let matched = false;
+      for (const b of buckets) {
+        if (typeof b.def.match === 'function' ? !!b.def.match(item) : false) {
+          b.items.push(item);
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) fallbackBucket.items.push(item);
+    }
+
+    const nonEmptyBuckets = buckets.filter(b => b.items.length > 0);
+    if (fallbackBucket.items.length > 0) nonEmptyBuckets.push(fallbackBucket);
+
+    const ordered = [];
+    const sections = [];
+    let nextNo = startNoBase;
+
+    nonEmptyBuckets.forEach((b, sIdx) => {
+      const startNo = nextNo;
+      const wrappedItems = b.items.map(item => {
+        const qNo = nextNo++;
+        ordered.push(item);
+        return { item, qNo };
+      });
+      sections.push({
+        id: b.def.id,
+        title: b.def.title,
+        chineseNo: formatChineseSectionNo(sIdx),
+        items: wrappedItems,
+        startNo,
+        endNo: nextNo - 1,
+        count: wrappedItems.length,
+      });
+    });
+
+    return { ordered, sections };
+  }
+
+  function computeOptionColumns(options, opts) {
+    const list = Array.isArray(options) ? options : [];
+    if (list.length === 0) return 1;
+    const o = opts || {};
+    const compact = !!o.compact;
+    const compactMax2 = Number.isFinite(o.compactMaxLenFor2) ? o.compactMaxLenFor2 : 6;
+    const maxLenFor4 = Number.isFinite(o.maxLenFor4) ? o.maxLenFor4 : 7;
+    const maxLenFor2 = Number.isFinite(o.maxLenFor2) ? o.maxLenFor2 : 16;
+
+    let maxLen = 0;
+    for (const opt of list) {
+      const raw = opt == null
+        ? ''
+        : (typeof opt === 'object' ? (opt.text != null ? opt.text : (opt.label != null ? opt.label : '')) : opt);
+      const len = String(raw).trim().length;
+      if (len > maxLen) maxLen = len;
+    }
+
+    let cols;
+    if (compact) {
+      cols = maxLen <= compactMax2 ? 2 : 1;
+    } else {
+      cols = maxLen <= maxLenFor4 ? 4 : (maxLen <= maxLenFor2 ? 2 : 1);
+    }
+    return Math.min(cols, Math.max(1, list.length));
+  }
+
   return {
     VERSION,
     resolvePublicBaseUrl,
@@ -360,5 +443,7 @@
     toggleMultiSelection,
     isSelectionActive,
     computeCascadeCounts,
+    groupAndOrderForPrint,
+    computeOptionColumns,
   };
 });
