@@ -65,6 +65,7 @@ const state = {
   
   // Drawer (位於題目上方)
   drawerOpen: false,
+  boardSortMode: (typeof window !== 'undefined' && window.BoardSortCore ? window.BoardSortCore.loadMode('g5_scisoc_board_sort', 'id') : 'id'),
 
   // Error book filter
   errorFilterSchool: 'ALL',
@@ -1652,12 +1653,34 @@ function renderItemControlsHtml(item, ansObj, multiSet, isSelfEvalRevealed, subI
   `;
 }
 
+function getBoardSortOpts() {
+  const ccMap = getCorrectCounts();
+  const ecMap = getErrorCounts();
+  return {
+    getStats: (q) => ({
+      ok: (q && ccMap[q.id]) || 0,
+      err: (q && ecMap[q.id]) || 0,
+      slow: 0
+    }),
+    getId: (q) => (q ? q.id : null)
+  };
+}
+
+function prepareSortedQuizQuestions(questions) {
+  const list = Array.isArray(questions) ? questions : [];
+  if (typeof window !== 'undefined' && window.BoardSortCore) {
+    const tagged = window.BoardSortCore.attachOrigNo(list, { force: true });
+    return window.BoardSortCore.sortItems(tagged, state.boardSortMode, getBoardSortOpts());
+  }
+  return list;
+}
+
 function startQuizSession(title, subtitle, questions, mode, unitId = 'EXAM_MID2') {
   state.quizTitle = title;
   state.quizSubtitle = subtitle;
   state.quizMode = mode;
   state.currentUnitId = unitId;
-  state.quizQuestions = questions;
+  state.quizQuestions = prepareSortedQuizQuestions(questions);
   state.quizIndex = 0;
   state.answers = {};
   state.multiSelections = {};
@@ -1720,18 +1743,22 @@ function renderQuizView() {
   }
 
   // 2. 題號速跳抽屜盤
+  const boardSortToolbarHtml = (typeof window !== 'undefined' && window.BoardSortCore)
+    ? window.BoardSortCore.renderToolbarHtml(state.boardSortMode)
+    : '';
   const drawerBtnsHtml = qs.map((item, i) => {
     const curCls = i === idx ? 'current' : '';
     const errCnt = ecMap[item.id] || 0;
     const okCnt = ccMap[item.id] || 0;
     const netErr = errCnt - okCnt;
     const heatCls = (errCnt > 0 || okCnt > 0) ? getHeatClass(netErr) : 'heat-tie';
+    const origNo = item._origNo || (i + 1);
 
     return `
-      <button type="button" class="drawer-q-btn ${heatCls} ${curCls}" data-jump-idx="${i}" title="第 ${i + 1} 題：答對 ${okCnt} 次 · 答錯 ${errCnt} 次 (淨錯 ${netErr})">
+      <button type="button" class="drawer-q-btn ${heatCls} ${curCls}" data-jump-idx="${i}" title="第 ${origNo} 題：答對 ${okCnt} 次 · 答錯 ${errCnt} 次 (淨錯 ${netErr})">
         ${okCnt > 0 ? `<span class="q-badge-ok">${okCnt}</span>` : ''}
         ${errCnt > 0 ? `<span class="q-badge-bad">${errCnt}</span>` : ''}
-        <span class="q-num-center">${i + 1}</span>
+        <span class="q-num-center">${origNo}</span>
       </button>
     `;
   }).join('');
@@ -1783,6 +1810,7 @@ function renderQuizView() {
           </div>
           <button type="button" class="btn-close-drawer" id="btn-close-drawer">✕</button>
         </div>
+        ${boardSortToolbarHtml}
         <div class="drawer-q-grid">${drawerBtnsHtml}</div>
       </div>
 
@@ -1945,6 +1973,26 @@ function bindQuizEvents() {
     if (d) d.style.display = 'none';
   });
 
+  const drawerEl = document.getElementById('quiz-grid-drawer');
+  if (drawerEl && typeof window !== 'undefined' && window.BoardSortCore) {
+    window.BoardSortCore.bindToolbar(drawerEl, (mode) => {
+      const curQ = state.quizQuestions[state.quizIndex];
+      const curId = curQ ? curQ.id : null;
+      state.boardSortMode = window.BoardSortCore.saveMode('g5_scisoc_board_sort', mode);
+      const tracked = window.BoardSortCore.reorderAndTrack(
+        state.quizQuestions,
+        state.boardSortMode,
+        curId,
+        getBoardSortOpts()
+      );
+      state.quizQuestions = tracked.list;
+      state.quizIndex = tracked.newIndex;
+      state.drawerOpen = true;
+      render();
+      showToast(window.BoardSortCore.getModeToast(state.boardSortMode));
+    });
+  }
+
   document.querySelectorAll('.drawer-q-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.quizIndex = parseInt(btn.getAttribute('data-jump-idx'), 10);
@@ -1962,7 +2010,7 @@ function bindQuizEvents() {
       const sObj = getActiveSchools(state.currentUnitId).find(s => s.id === schId);
       state.quizTitle = `${sObj ? sObj.shortName : (uObj?.title || '段考真題')} 試卷`;
       const filtered = getFilteredQuestions(state.currentUnitId, schId);
-      state.quizQuestions = filtered;
+      state.quizQuestions = prepareSortedQuizQuestions(filtered);
       state.quizIndex = 0;
       state.drawerOpen = false;
       state.questionStartTime = Date.now();
